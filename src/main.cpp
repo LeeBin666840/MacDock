@@ -5,6 +5,7 @@
 #include "shell/SystemControl.h"
 #include "shell/TaskbarController.h"
 #include "stage/StageManager.h"
+#include "ui/MenuBarWindow.h"
 #include "ui/WindowTrafficLights.h"
 
 namespace {
@@ -13,6 +14,7 @@ LONG WINAPI CrashFilter(EXCEPTION_POINTERS*) {
     SystemControl::RestoreGammaRamp();
     WindowTrafficLights::EmergencyRestoreAllStyles();
     StageManager::EmergencyRestoreWindows();
+    MenuBarWindow::EmergencyRestoreWorkArea();
     TaskbarController::EmergencyRestoreTaskbar();
     return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -57,6 +59,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
     SystemControl::RestoreGammaRamp();
     WindowTrafficLights::EmergencyRestoreAllStyles();
     StageManager::EmergencyRestoreWindows();
+    MenuBarWindow::EmergencyRestoreWorkArea();
     TaskbarController::EmergencyRestoreTaskbar();
     if (SUCCEEDED(oleHr)) OleUninitialize();
     if (singleMutex) CloseHandle(singleMutex);

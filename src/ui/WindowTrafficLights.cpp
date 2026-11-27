@@ -248,6 +248,17 @@ void WindowTrafficLights::UpdateOverlayPositions() {
         GetWindowRect(m_targetHwnd, &wr);
     }
 
+    // 防止最大化窗口的标题栏坐标越过当前屏幕工作区顶部（绝不覆盖顶部 28px macOS 菜单栏）
+    HMONITOR mon = MonitorFromWindow(m_targetHwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (GetMonitorInfoW(mon, &mi)) {
+        const LONG minTop = std::max(mi.rcWork.top, mi.rcMonitor.top + static_cast<LONG>(std::lround(28.0f * m_dpiScale)));
+        if (wr.top < minTop && IsZoomed(m_targetHwnd)) {
+            wr.top = minTop;
+        }
+    }
+
     // 采样窗口顶部标题栏真实底色，使左上角红黄绿胶囊与右上角 - □ × 遮罩 100% 无缝融入窗口标题栏
     if (HDC hdc = GetDC(nullptr)) {
         const int sampleX = std::max(static_cast<int>(wr.left + 90),

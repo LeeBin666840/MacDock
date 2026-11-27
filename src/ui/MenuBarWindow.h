@@ -65,6 +65,7 @@ public:
     void SetActiveAppName(const std::wstring& appName);
     void RefreshStatus();
     void Shutdown();
+    static void EmergencyRestoreWorkArea();
 
     bool IsEnabled() const { return m_enabled; }
     bool HasRealUserAvatar() const { return !m_userProfile.avatarBitmap.Empty(); }

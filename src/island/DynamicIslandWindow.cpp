@@ -186,24 +186,28 @@ void DynamicIslandWindow::ComputeTargetGeometry(float& outWDip, float& outHDip, 
             outRadiusDip = 11.0f;
         }
     } else {
-        // 灵动胶囊形态：悬浮胶囊圆角药丸（若顶部有菜单栏则在菜单栏中居中或微悬于下方）
-        outTopDip = m_menuBarEnabled ? 32.0f : 7.0f;
+        // 灵动胶囊形态：平时内嵌对齐于顶部 28px 菜单栏中央（绝不下垂遮挡下方浏览器标签栏或地址栏！），
+        // 仅在鼠标悬停展开或弹出通知卡片时向下柔和展开。
         if (m_showingNotif) {
+            outTopDip = m_menuBarEnabled ? 30.0f : 7.0f;
             outWDip = 366.0f;
             outHDip = 86.0f;
             outRadiusDip = 24.0f;
         } else if (m_pointerInside) {
+            outTopDip = m_menuBarEnabled ? 30.0f : 7.0f;
             outWDip = 362.0f;
             outHDip = 136.0f;
             outRadiusDip = 26.0f;
         } else if (m_snap.hasSession && (m_snap.playing || !m_snap.title.empty())) {
-            outWDip = 242.0f;
-            outHDip = 34.0f;
-            outRadiusDip = 17.0f;
+            outTopDip = m_menuBarEnabled ? 1.5f : 5.0f;
+            outWDip = 236.0f;
+            outHDip = m_menuBarEnabled ? 25.0f : 32.0f;
+            outRadiusDip = outHDip * 0.5f;
         } else {
-            outWDip = 138.0f;
-            outHDip = 30.0f;
-            outRadiusDip = 15.0f;
+            outTopDip = m_menuBarEnabled ? 2.0f : 5.0f;
+            outWDip = 128.0f;
+            outHDip = m_menuBarEnabled ? 24.0f : 28.0f;
+            outRadiusDip = outHDip * 0.5f;
         }
     }
 }

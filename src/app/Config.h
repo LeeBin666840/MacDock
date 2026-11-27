@@ -20,7 +20,7 @@ struct WidgetConfig {
 };
 
 struct DockConfig {
-    int configVersion = 4;
+    int configVersion = 5;
 
     // ---- Dock 外观、美化主题与缩放 ----
     float iconSize = 48.0f;           // 基础图标尺寸（DIP）
@@ -75,7 +75,7 @@ struct DockConfig {
     bool islandNotifications = false;        // 开启后系统通知仅从灵动岛弹出；默认关闭以从右上角任务栏弹出
 
     // ---- 台前调度（Stage Manager）、窗口红黄绿控制与 Alt+Tab 替代 ----
-    bool macWindowTrafficLights = true;     // 为系统与应用窗口启用左上角 macOS 红黄绿按钮并隐藏右侧原生 - □ ×
+    bool macWindowTrafficLights = false;    // 默认关闭，避免遮挡 Chrome/IDE 左上角菜单与标签栏
     bool stageManagerEnabled = false;       // 台前调度左侧缩略图条
     bool stageManagerAutoHide = true;       // 台前调度贴边/最大化自动隐藏
     int stageManagerMaxGroups = 5;          // 台前调度左侧最多显示应用组数（3 ~ 7）
@@ -84,7 +84,7 @@ struct DockConfig {
 
     // ---- 顶部菜单栏、后台托盘固定/收缩与自有通知中心 ----
     bool menuBarEnabled = true;             // 顶部 macOS 毛玻璃菜单栏（展示当前账户头像与原色后台应用图标）
-    bool menuBarReserveTop = false;         // 菜单栏通过 AppBar 预留顶部 28px 工作区
+    bool menuBarReserveTop = true;          // 默认预留顶部 28px 工作区，防止遮挡最大化浏览器标签栏与桌面图标
     bool menuBarTrayCollapsed = false;      // 顶部菜单栏后台应用收缩状态（收缩时仅展示固定项）
     std::vector<std::wstring> pinnedTrayApps;  // 固定在顶部菜单栏的后台应用标识（小写 exe 文件名或规范路径）
     bool showNotificationBanners = true;    // MacDock 自有右上角液态玻璃通知横幅弹窗

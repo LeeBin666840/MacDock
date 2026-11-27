@@ -322,6 +322,14 @@ DockConfig DockConfig::LoadOrCreateDefault() {
     if (cfg.pinned.empty()) {
         cfg.pinned = CreateDefaultConfig().pinned;
     }
+
+    // 自动迁移旧版配置（v4 -> v5）：默认开启顶部 28px 独立工作区防遮挡，并关闭易挡菜单的窗口红黄绿遮罩
+    if (cfg.configVersion < 5) {
+        cfg.configVersion = 5;
+        cfg.menuBarReserveTop = true;
+        cfg.macWindowTrafficLights = false;
+        cfg.Save();
+    }
     return cfg;
 }
 
@@ -331,7 +339,7 @@ bool DockConfig::Save() const {
     if (!dir.empty()) SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
 
     JsonObject root;
-    root.Insert(L"configVersion", JsonValue::CreateNumberValue(4));
+    root.Insert(L"configVersion", JsonValue::CreateNumberValue(5));
     root.Insert(L"iconSize", JsonValue::CreateNumberValue(iconSize));
     root.Insert(L"magnification", JsonValue::CreateNumberValue(magnification));
     root.Insert(L"sigmaIcons", JsonValue::CreateNumberValue(sigmaIcons));

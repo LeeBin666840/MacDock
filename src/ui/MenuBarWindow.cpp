@@ -22,6 +22,78 @@ constexpr float kBarHeightDip = 28.0f;
 constexpr UINT_PTR kTimerClock = 101;
 constexpr UINT kTopAppBarCallbackMsg = WM_APP + 31;
 
+std::atomic<bool> g_topWorkAreaModified{false};
+RECT g_savedOriginalWorkArea{};
+
+void RefitMaximizedWindowsToWorkArea(HMONITOR targetMon, const RECT& workRc) {
+    struct Ctx {
+        HMONITOR mon;
+        RECT work;
+        DWORD selfPid;
+    } ctx{targetMon, workRc, GetCurrentProcessId()};
+
+    EnumWindows(
+        [](HWND hwnd, LPARAM lp) -> BOOL {
+            const auto* c = reinterpret_cast<const Ctx*>(lp);
+            if (!IsWindowVisible(hwnd) || !IsZoomed(hwnd)) return TRUE;
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hwnd, &pid);
+            if (pid == 0 || pid == c->selfPid) return TRUE;
+            if (MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != c->mon) return TRUE;
+
+            RECT wr{};
+            if (!GetWindowRect(hwnd, &wr)) return TRUE;
+            // 若最大化窗口顶部侵入了顶部菜单栏区域（小于 work.top - 12），重新触发最大化边界对齐
+            if (wr.top < c->work.top - 12) {
+                SetWindowPos(hwnd, nullptr, c->work.left, c->work.top, c->work.right - c->work.left,
+                             c->work.bottom - c->work.top,
+                             SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
+}
+
+void EnforceMonitorTopWorkArea(HMONITOR mon, int topReservePx) {
+    if (!mon || topReservePx <= 0) return;
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (!GetMonitorInfoW(mon, &mi)) return;
+
+    const LONG desiredTop = mi.rcMonitor.top + topReservePx;
+    if (!g_topWorkAreaModified.exchange(true)) {
+        g_savedOriginalWorkArea = mi.rcWork;
+    }
+    if (mi.rcWork.top < desiredTop) {
+        RECT newWork = mi.rcWork;
+        newWork.top = desiredTop;
+        SystemParametersInfoW(SPI_SETWORKAREA, 0, &newWork, SPIF_SENDCHANGE);
+        RefitMaximizedWindowsToWorkArea(mon, newWork);
+    } else {
+        RefitMaximizedWindowsToWorkArea(mon, mi.rcWork);
+    }
+}
+
+void RestoreMonitorTopWorkArea(HMONITOR mon, int reservedPx) {
+    if (!g_topWorkAreaModified.exchange(false)) return;
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (mon && GetMonitorInfoW(mon, &mi)) {
+        RECT restored = mi.rcWork;
+        if (restored.top <= mi.rcMonitor.top + reservedPx + 8) {
+            restored.top = mi.rcMonitor.top;
+            SystemParametersInfoW(SPI_SETWORKAREA, 0, &restored, SPIF_SENDCHANGE);
+            return;
+        }
+    }
+    if (g_savedOriginalWorkArea.right > g_savedOriginalWorkArea.left &&
+        g_savedOriginalWorkArea.bottom > g_savedOriginalWorkArea.top) {
+        RECT restored = g_savedOriginalWorkArea;
+        restored.top = std::min(restored.top, 0L);
+        SystemParametersInfoW(SPI_SETWORKAREA, 0, &restored, SPIF_SENDCHANGE);
+    }
+}
+
 std::wstring FormatMacClock() {
     SYSTEMTIME st{};
     GetLocalTime(&st);
@@ -200,6 +272,13 @@ void MenuBarWindow::RefreshStatus() {
         RebuildLayout();
         Redraw();
     }
+    if (m_enabled && m_reserveTop) {
+        EnforceMonitorTopWorkArea(m_monitor, m_heightPx);
+    }
+}
+
+void MenuBarWindow::EmergencyRestoreWorkArea() {
+    RestoreMonitorTopWorkArea(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY), 64);
 }
 
 void MenuBarWindow::RegisterTopAppBar() {
@@ -213,24 +292,30 @@ void MenuBarWindow::RegisterTopAppBar() {
     abd.hWnd = m_hwnd;
     abd.uCallbackMessage = kTopAppBarCallbackMsg;
     if (!m_appBarRegistered) {
-        if (!SHAppBarMessage(ABM_NEW, &abd)) return;
-        m_appBarRegistered = true;
+        if (SHAppBarMessage(ABM_NEW, &abd)) {
+            m_appBarRegistered = true;
+        }
     }
-    abd.uEdge = ABE_TOP;
-    abd.rc = mi.rcMonitor;
-    abd.rc.bottom = abd.rc.top + m_heightPx;
-    SHAppBarMessage(ABM_QUERYPOS, &abd);
-    abd.rc.bottom = abd.rc.top + m_heightPx;
-    SHAppBarMessage(ABM_SETPOS, &abd);
+    if (m_appBarRegistered) {
+        abd.uEdge = ABE_TOP;
+        abd.rc = mi.rcMonitor;
+        abd.rc.bottom = abd.rc.top + m_heightPx;
+        SHAppBarMessage(ABM_QUERYPOS, &abd);
+        abd.rc.bottom = abd.rc.top + m_heightPx;
+        SHAppBarMessage(ABM_SETPOS, &abd);
+    }
+    EnforceMonitorTopWorkArea(m_monitor, m_heightPx);
 }
 
 void MenuBarWindow::UnregisterTopAppBar() {
-    if (!m_appBarRegistered || !m_hwnd) return;
-    APPBARDATA abd{};
-    abd.cbSize = sizeof(abd);
-    abd.hWnd = m_hwnd;
-    SHAppBarMessage(ABM_REMOVE, &abd);
-    m_appBarRegistered = false;
+    if (m_appBarRegistered && m_hwnd) {
+        APPBARDATA abd{};
+        abd.cbSize = sizeof(abd);
+        abd.hWnd = m_hwnd;
+        SHAppBarMessage(ABM_REMOVE, &abd);
+        m_appBarRegistered = false;
+    }
+    RestoreMonitorTopWorkArea(m_monitor, m_heightPx);
 }
 
 void MenuBarWindow::RebuildLayout() {
