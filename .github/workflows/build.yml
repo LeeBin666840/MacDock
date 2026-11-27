@@ -1,0 +1,34 @@
+name: Build MacDock Custom (Wallpaper Engine Edition)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Build Release & Run LayoutTests
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File .\build.ps1 -Clean
+
+      - name: Package Portable & Setup Release
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File .\package_release.ps1 -Version 3.2.0 -Clean
+
+      - name: Upload Compiled MacDock Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MacDock-Custom-Win64
+          path: |
+            dist/MacDock.exe
+            dist/MacDock-Setup-*.exe
+            dist/MacDock-*-win64-portable.zip
+          if-no-files-found: error
