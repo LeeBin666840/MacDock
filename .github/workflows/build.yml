@@ -3,8 +3,12 @@ name: Build MacDock Custom (Wallpaper Engine Edition)
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-windows:
@@ -32,3 +36,22 @@ jobs:
             dist/MacDock-Setup-*.exe
             dist/MacDock-*-win64-portable.zip
           if-no-files-found: error
+
+      - name: Publish to GitHub Releases
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v3.2.0-custom
+          name: "MacDock v3.2.0 Custom (Wallpaper Engine 深度适配版)"
+          body: |
+            ### ✨ MacDock v3.2.0 个人二改增强版（Wallpaper Engine 深度适配）
+            - **Wallpaper Engine 创意工坊直连与秒切**：顶部菜单栏新增动态壁纸图标，支持滚轮浏览创意工坊 431960 壁纸、一键切换、暂停/继续、静音、下一张。
+            - **底层防冲突加固**：修复动态壁纸导致 Dock 误判全屏隐藏、桌面小组件被 `Win+D` 隐藏等问题。
+            - **布局防遮挡与性能优化**：默认预留顶部 28px 工作区（不挡最大化浏览器标签栏与桌面第一排图标）、灵动岛内嵌顶部栏、消除微信周期性卡顿。
+          files: |
+            dist/MacDock-Setup-3.2.0-x64.exe
+            dist/MacDock-v3.2.0-win64-portable.zip
+            dist/MacDock.exe
+          prerelease: false
+          make_latest: true
+
