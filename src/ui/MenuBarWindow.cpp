@@ -69,8 +69,6 @@ void EnforceMonitorTopWorkArea(HMONITOR mon, int topReservePx) {
         newWork.top = desiredTop;
         SystemParametersInfoW(SPI_SETWORKAREA, 0, &newWork, SPIF_SENDCHANGE);
         RefitMaximizedWindowsToWorkArea(mon, newWork);
-    } else {
-        RefitMaximizedWindowsToWorkArea(mon, mi.rcWork);
     }
 }
 
@@ -240,7 +238,7 @@ void MenuBarWindow::RefreshStatus() {
         m_callbacks.getUnreadNotificationCount ? m_callbacks.getUnreadNotificationCount() : 0;
 
     bool bgChanged = false;
-    if (m_bgApps.empty() || (++m_bgRefreshCounter % 4 == 0)) {
+    if (m_bgApps.empty() || (++m_bgRefreshCounter % 15 == 0)) {
         auto freshBg = TrayBridge::EnumerateBackgroundApps(64);
         if (freshBg.size() != m_bgApps.size()) {
             bgChanged = true;

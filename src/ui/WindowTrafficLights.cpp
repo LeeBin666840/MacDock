@@ -226,6 +226,20 @@ void WindowTrafficLights::AttachToWindow(HWND target) {
         m_needsRightMask = true;
     }
 
+    // 仅在切换绑定新窗口时采样一次标题栏底色，避免窗口拖动/消息刷新时高频 GetPixel 阻塞 DWM
+    RECT wr{};
+    if (FAILED(DwmGetWindowAttribute(m_targetHwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &wr, sizeof(wr)))) {
+        GetWindowRect(m_targetHwnd, &wr);
+    }
+    if (HDC hdc = GetDC(nullptr)) {
+        const int sampleX = std::max(static_cast<int>(wr.left + 90),
+                                     static_cast<int>(wr.right - std::lround(154.0f * m_dpiScale)));
+        const int sampleY = wr.top + static_cast<int>(std::lround(14.0f * m_dpiScale));
+        const COLORREF px = GetPixel(hdc, sampleX, sampleY);
+        if (px != CLR_INVALID) m_sampledTitleBg = px;
+        ReleaseDC(nullptr, hdc);
+    }
+
     UpdateOverlayPositions();
 }
 
@@ -257,16 +271,6 @@ void WindowTrafficLights::UpdateOverlayPositions() {
         if (wr.top < minTop && IsZoomed(m_targetHwnd)) {
             wr.top = minTop;
         }
-    }
-
-    // 采样窗口顶部标题栏真实底色，使左上角红黄绿胶囊与右上角 - □ × 遮罩 100% 无缝融入窗口标题栏
-    if (HDC hdc = GetDC(nullptr)) {
-        const int sampleX = std::max(static_cast<int>(wr.left + 90),
-                                     static_cast<int>(wr.right - std::lround(154.0f * m_dpiScale)));
-        const int sampleY = wr.top + static_cast<int>(std::lround(14.0f * m_dpiScale));
-        const COLORREF px = GetPixel(hdc, sampleX, sampleY);
-        if (px != CLR_INVALID) m_sampledTitleBg = px;
-        ReleaseDC(nullptr, hdc);
     }
 
     const int leftW = static_cast<int>(std::lround(72.0f * m_dpiScale));

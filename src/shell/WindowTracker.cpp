@@ -128,7 +128,8 @@ BOOL CALLBACK EnumTopWindowProc(HWND hwnd, LPARAM lParam) {
     if (exeLower.empty() && aumid.empty()) return TRUE;
 
     wchar_t titleBuf[256]{};
-    GetWindowTextW(hwnd, titleBuf, ARRAYSIZE(titleBuf));
+    // 使用非阻塞 InternalGetWindowText 直接从内核窗口元数据读取标题，绝不向微信等跨进程 UI 线程发送同步 WM_GETTEXT 阻塞消息
+    InternalGetWindowText(hwnd, titleBuf, ARRAYSIZE(titleBuf));
     std::wstring title(titleBuf);
     if (title.empty()) {
         title = exePath.empty() ? aumid : AppResolver::FriendlyNameForPath(exePath);
@@ -227,6 +228,13 @@ void CALLBACK WindowTracker::WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
             event != EVENT_OBJECT_UNCLOAKED) {
             return;
         }
+        // 过滤子控件、气泡弹窗与无激活浮层（防止微信打字/滚动聊天记录/表情浮窗触发高频全量 EnumWindows）
+        if (GetParent(hwnd) != nullptr) return;
+        const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+        if ((style & WS_CHILD) != 0) return;
+        const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        if ((ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != 0 && (ex & WS_EX_APPWINDOW) == 0) return;
+        if (event == EVENT_OBJECT_NAMECHANGE && hwnd != GetForegroundWindow()) return;
     } else if (event != EVENT_SYSTEM_FOREGROUND && event != EVENT_SYSTEM_MINIMIZEEND) {
         return;
     }

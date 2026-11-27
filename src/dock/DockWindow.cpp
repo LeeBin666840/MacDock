@@ -1497,17 +1497,9 @@ void DockWindow::PollBackgroundFeeds() {
         if (m_config.dynamicIslandEnabled) m_dynamicIsland.RefreshMedia();
     }
 
-    // 3. 轻量级前台快照缓存（仅走 <1.5ms 极速 BitBlt，每 ~2s 采样一次，绝不卡顿主线程）
-    if (m_config.enableMinimizeAnim && !m_genie.IsAnimating() && (m_bgPollTick % 8 == 0)) {
-        if (HWND fg = m_windowTracker.ForegroundWindow()) {
-            m_genie.CacheWindowSnapshot(fg);
-        }
-    }
-
-    // 4. 通知兜底与菜单栏后台常驻应用：每 6 个周期 (~1.56s) 刷新一次
-    if (m_bgPollTick % 6 == 0) {
+    // 3. 通知兜底：每 12 个周期 (~3.1s) 异步检查一次（菜单栏自带独立 2s 时钟定时器，无需在此重复刷）
+    if (m_bgPollTick % 12 == 0) {
         m_notificationFeed.RequestRefresh();
-        m_menuBar.RefreshStatus();
     }
     DispatchPendingNotifications();
 }
